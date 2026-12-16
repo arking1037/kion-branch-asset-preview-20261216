@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>KION · 分公司经营与车辆资产看板</title>
   <style>
     /* ==========================================================================
@@ -860,12 +860,302 @@
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
     }
 
+    body.drawer-open { overflow: hidden; }
+
+    /* RESPONSIVE 24H CHART WITH CRISP HTML LABELS (NEVER STRETCHED) */
+    .chart-legend {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      font-size: 0.8em;
+      color: var(--ink-2);
+      flex-wrap: wrap;
+    }
+    .chart-legend-group { display: flex; gap: 12px; align-items: center; }
+    .chart-stage {
+      flex: 1;
+      min-height: 98px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+    }
+    .chart-svg-box {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+    .chart-svg-box svg { width: 100%; height: 100%; display: block; }
+    .chart-bands {
+      position: absolute;
+      top: 3px;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .chart-band-lbl {
+      position: absolute;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    .chart-xaxis {
+      position: relative;
+      height: 16px;
+      flex-shrink: 0;
+      margin-top: 2px;
+      font-size: 10px;
+      color: var(--ink-3);
+      pointer-events: none;
+    }
+    .chart-tick {
+      position: absolute;
+      top: 2px;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+
+    /* DRAWER TABLE SCROLL WRAPPER */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: var(--radius-sm);
+    }
+
+    /* MOBILE LEDGER CARDS (HIDDEN ON DESKTOP/TABLET) */
+    .ledger-cards { display: none; flex-direction: column; gap: 10px; }
+    .v-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .v-card:active { background: var(--row-hover); border-color: var(--border-strong); }
+    .v-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .v-card-code { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
+    .v-card-badges { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .v-card-cust { font-size: 13.5px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+    .v-card-meta { font-size: 12px; color: var(--ink-3); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .v-card-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .v-m-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .v-m-l { font-size: 11px; color: var(--ink-3); }
+    .v-m-v { font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    @keyframes slideUp { from { transform: translateY(28px); opacity: 0.9; } to { transform: translateY(0); opacity: 1; } }
+
+    /* ==========================================================================
+       MULTI-RATIO & MULTI-DEVICE RESPONSIVE SYSTEM
+       - Ultrawide / 4K (>= 1920px)
+       - Short-Height Laptop / Split-Screen (max-height: 730px)
+       - Compact Desktop (<= 1380px / <= 1240px)
+       - Tablet / Square (<= 1180px)
+       - Mobile Portrait & Small Landscape (<= 768px)
+       - Compact Phone (<= 390px)
+       ========================================================================== */
+    @media (min-width: 1920px) {
+      :root { --pad-x: clamp(20px, 1.6vw, 34px); --gap: clamp(10px, 1vh, 14px); }
+      html, body { font-size: clamp(13px, 0.76vw, 15px); }
+    }
+
+    @media (max-height: 730px) and (min-width: 1181px) {
+      body:not(.is-fullscreen) .tv-shell { height: auto; min-height: 100vh; }
+      body:not(.is-fullscreen) .analytics-row { height: 204px; }
+      body:not(.is-fullscreen) .columns-arena .panel { min-height: 310px; max-height: 360px; }
+    }
+
+    @media (max-width: 1380px) {
+      .hdr-en { display: none; }
+      .hdr-left { gap: 12px; }
+      .btn { padding: 0 9px; gap: 4px; }
+    }
+
+    @media (max-width: 1240px) {
+      .clock-wrap { display: none; }
+    }
+
     @media (max-width: 1180px) {
       .tv-shell { height: auto; min-height: 100vh; }
-      .kpi-grid { grid-template-columns: repeat(3, 1fr); }
-      .analytics-row { height: auto; grid-template-columns: 1fr; }
-      .columns-arena { grid-template-columns: repeat(2, 1fr); }
-      .panel { min-height: 260px; max-height: 380px; }
+      .tv-header {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 10px var(--pad-x);
+        gap: 10px;
+      }
+      .hdr-left { flex: 1 1 auto; flex-wrap: wrap; gap: 10px; }
+      .hdr-right { width: 100%; justify-content: flex-end; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border); }
+
+      /* 6-col KPI grid: top 2 span 3 (50% each), bottom 3 span 2 (33.3% each) — zero orphan */
+      .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .kpi-card:nth-child(1), .kpi-card:nth-child(2) { grid-column: span 3; }
+      .kpi-card:nth-child(3), .kpi-card:nth-child(4), .kpi-card:nth-child(5) { grid-column: span 2; }
+
+      /* 2-col Analytics: 24h chart full width, SOC + Health side by side */
+      .analytics-row { height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .analytics-row .panel:nth-child(1) { grid-column: 1 / -1; min-height: 225px; }
+      .analytics-row .panel:nth-child(2), .analytics-row .panel:nth-child(3) { min-height: 220px; }
+
+      /* 2-col Bottom Arena: 5th column spans full width — zero orphan */
+      .columns-arena { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .columns-arena .panel { min-height: 280px; max-height: 360px; }
+      .columns-arena .panel:nth-child(5) { grid-column: 1 / -1; max-height: 340px; }
+    }
+
+    @media (max-width: 768px) {
+      :root { --pad-x: 12px; --gap: 10px; --radius: 10px; }
+      html, body {
+        font-size: 13.5px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .tv-shell { user-select: auto; }
+
+      /* Sticky mobile header */
+      .tv-header {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        padding: calc(10px + env(safe-area-inset-top)) var(--pad-x) 10px;
+        gap: 8px;
+        box-shadow: 0 1px 6px rgba(20, 23, 28, 0.06);
+      }
+      .hdr-left { width: 100%; gap: 8px; flex-wrap: wrap; }
+      .kion-wordmark { height: 15px; }
+      .hdr-sep { height: 18px; }
+      .hdr-title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+      .branch-filter {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+        order: 3;
+        padding: 3px;
+      }
+      .b-all-btn { height: 32px; padding: 0 14px; font-size: 13px; flex-shrink: 0; }
+      .branch-select { height: 32px; font-size: 13px; flex: 1; padding: 0 26px 0 10px; }
+
+      .hdr-right {
+        width: 100%;
+        justify-content: space-between;
+        padding-top: 6px;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      .hdr-right .btn { height: 34px; padding: 0 10px; font-size: 12.5px; flex: 1; justify-content: center; }
+      .hide-mobile { display: none !important; }
+
+      /* Mobile KPIs: 1 hero full-width + 2x2 grid */
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-card { padding: 12px 13px; gap: 7px; grid-column: span 1 !important; }
+      .kpi-card:nth-child(1) { grid-column: 1 / -1 !important; }
+      .kpi-val { font-size: 25px; }
+      .kpi-card:nth-child(1) .kpi-val { font-size: 30px; }
+      .kpi-t-zh { font-size: 13px; }
+      .kpi-pill { font-size: 11px; padding: 2px 6px; }
+      .kpi-sub { font-size: 12px; }
+
+      /* Mobile Analytics Stack */
+      .analytics-row { grid-template-columns: 1fr; }
+      .analytics-row .panel { min-height: auto; max-height: none; }
+      .analytics-row .panel:nth-child(1) { grid-column: auto; min-height: 220px; }
+      .analytics-row .panel:nth-child(2), .analytics-row .panel:nth-child(3) { min-height: auto; }
+      .chart-stage { min-height: 138px; }
+      .chart-bands { font-size: 9.5px; }
+      .soc-row { grid-template-columns: 48px 1fr 56px 40px; gap: 6px; padding: 4px 2px; }
+      .health-grid { gap: 8px; }
+      .h-cell { padding: 10px 11px; min-height: 74px; }
+      .h-val { font-size: 21px; }
+
+      /* Mobile Bottom Columns: 1-col stack with smooth native touch scrolling */
+      .columns-arena { grid-template-columns: 1fr; }
+      .columns-arena .panel { min-height: auto; max-height: none; grid-column: auto !important; }
+      .panel-hd { padding: 11px 13px; }
+      .panel-t-zh { font-size: 14.5px; }
+      .panel-bd { padding: 11px 13px 13px; }
+      .scale-list { max-height: 310px; padding: 4px 13px 6px; }
+      .scale-row { padding: 10px 2px; }
+      .scroll-vp {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        max-height: 320px;
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
+      }
+      .list-row { padding: 11px 13px; gap: 4px; }
+      .feed-row { padding: 11px 13px; }
+      .mini-btn { padding: 5px 11px; font-size: 12px; }
+
+      /* Mobile Ledger Section */
+      .ledger-section { padding: 10px var(--pad-x) calc(36px + env(safe-area-inset-bottom)); }
+      .ledger-bar { padding: 13px; }
+      .ledger-sub { margin-left: 0; display: block; margin-top: 2px; }
+      .ledger-head .panel-hd-left { flex-wrap: wrap; }
+      .filter-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .f-input { grid-column: 1 / -1; width: 100%; height: 38px; font-size: 15px; }
+      .f-select { width: 100%; height: 38px; font-size: 14px; }
+      .filter-controls .btn { height: 38px; justify-content: center; }
+      .ledger-table-wrap { display: none; }
+      .ledger-cards { display: flex; }
+
+      /* Mobile Bottom-Sheet Drawer */
+      .drawer-mask { align-items: flex-end; justify-content: stretch; }
+      .drawer {
+        width: 100vw;
+        height: 92dvh;
+        max-height: 92dvh;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        border-radius: 16px 16px 0 0;
+        animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .drawer-hd { padding: 14px 15px; }
+      .drawer-title { font-size: 15px; }
+      .drawer-sub { font-size: 12px; }
+      .drawer-close-btn { height: 34px; padding: 0 11px; }
+      .drawer-bd { padding: 14px 15px; gap: 13px; }
+      .drawer-ft {
+        padding: 11px 15px calc(11px + env(safe-area-inset-bottom));
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .drawer-ft > span { font-size: 11.5px; }
+      .kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .kv-card { padding: 10px 11px; }
+      .kv-v { font-size: 18px; }
+      .d-search { width: 100%; flex: 1; height: 38px; font-size: 15px; }
+      .brief-list li { flex-direction: column; gap: 8px; }
+      .model-slot { flex-direction: column; align-items: flex-start; }
+      .drawer .d-table { min-width: 540px; font-size: 12.5px; }
+      .drawer .d-table.compact-table { min-width: 0; }
+      .drawer .d-table th, .drawer .d-table td { padding: 9px 8px; }
+
+      .toast-box {
+        bottom: calc(20px + env(safe-area-inset-bottom));
+        max-width: calc(100vw - 28px);
+        text-align: center;
+      }
+    }
+
+    @media (max-width: 390px) {
+      .hdr-title { font-size: 14px; }
+      .kpi-val { font-size: 22px; }
+      .kpi-card:nth-child(1) .kpi-val { font-size: 27px; }
+      .v-card-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .soc-row { grid-template-columns: 44px 1fr 50px 38px; font-size: 12px; }
     }
   </style>
 </head>
@@ -1164,6 +1454,7 @@
 
     function initAutoScrollers() {
       stopScrollers();
+      const isMobile = window.innerWidth <= 768;
       document.querySelectorAll('.scroll-vp').forEach(vp => {
         const track = vp.querySelector('.scroll-track');
         const firstSet = vp.querySelector('.scroll-set');
@@ -1171,6 +1462,11 @@
         const oldClone = track.querySelector('.scroll-clone');
         if (oldClone) oldClone.remove();
         track.style.transform = 'translateY(0px)';
+
+        if (isMobile) {
+          vp.classList.remove('is-overflowing');
+          return;
+        }
 
         const setH = firstSet.offsetHeight;
         const vpH = vp.clientHeight;
@@ -1190,6 +1486,7 @@
         }
       });
 
+      if (isMobile) return;
       lastTs = performance.now();
       function tick(ts) {
         const dt = Math.min(0.05, (ts - lastTs) / 1000);
@@ -1221,62 +1518,65 @@
     // =========================================================================
     // 24-HOUR COMBO CHART: KION BLUE CHARGING BARS + SLATE DISCHARGING CURVE
     // =========================================================================
-    function render24hChart(hourly, valleyPct, peakPct, heightPx = 122) {
-      const W = 540, H = heightPx, padL = 8, padR = 8, padT = 18, padB = 18;
-      const plotW = W - padL - padR, plotH = H - padT - padB;
+    function render24hChart(hourly, valleyPct, peakPct, heightPx = 104) {
+      const W = 540, H = heightPx, padT = 16, padB = 2;
+      const plotH = H - padT - padB;
       const maxC = Math.max(...hourly.map(x => x.c)) * 1.18 || 1;
       const maxD = Math.max(...hourly.map(x => x.d)) * 1.18 || 1;
-      const slotW = plotW / 24;
-      const barW = Math.max(6, slotW * 0.44);
-      const xOf = hr => padL + hr * slotW;
+      const slotW = W / 24;
+      const barW = Math.max(6, slotW * 0.46);
+      const xOf = hr => hr * slotW;
       const cxOf = hr => xOf(hr) + slotW / 2;
+      const pctOf = hr => (((hr + 0.5) / 24) * 100).toFixed(2);
 
       const bands = `
-        <rect x="${xOf(0)}"  y="${padT}" width="${slotW * 8}" height="${plotH}" fill="var(--valley-bg)"/>
-        <rect x="${xOf(19)}" y="${padT}" width="${slotW * 5}" height="${plotH}" fill="var(--valley-bg)"/>
-        <rect x="${xOf(10)}" y="${padT}" width="${slotW * 2}" height="${plotH}" fill="var(--peak-bg)"/>
-        <rect x="${xOf(14)}" y="${padT}" width="${slotW * 5}" height="${plotH}" fill="var(--peak-bg)"/>
-        <text x="${xOf(4)}"    y="${padT + 11}" text-anchor="middle" fill="var(--kion-blue)" font-size="9" font-weight="600">谷 00–08</text>
-        <text x="${xOf(11)}"   y="${padT + 11}" text-anchor="middle" fill="var(--status-alert)" font-size="9" font-weight="600">峰</text>
-        <text x="${xOf(16.5)}" y="${padT + 11}" text-anchor="middle" fill="var(--status-alert)" font-size="9" font-weight="600">高峰 14–19</text>
-        <text x="${xOf(21.5)}" y="${padT + 11}" text-anchor="middle" fill="var(--kion-blue)" font-size="9" font-weight="600">谷 19–23</text>
+        <rect x="${xOf(0)}"  y="0" width="${slotW * 8}" height="${H - padB}" fill="var(--valley-bg)"/>
+        <rect x="${xOf(19)}" y="0" width="${slotW * 5}" height="${H - padB}" fill="var(--valley-bg)"/>
+        <rect x="${xOf(10)}" y="0" width="${slotW * 2}" height="${H - padB}" fill="var(--peak-bg)"/>
+        <rect x="${xOf(14)}" y="0" width="${slotW * 5}" height="${H - padB}" fill="var(--peak-bg)"/>
       `;
 
       const linePts = hourly.map(item => {
-        const y = H - padB - (item.d / maxD) * (plotH - 16);
+        const y = H - padB - (item.d / maxD) * (plotH - 4);
         return `${cxOf(item.h).toFixed(1)},${y.toFixed(1)}`;
       }).join(' ');
 
+      const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 23];
+
       return `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:0.8em;color:var(--ink-2)">
-          <div style="display:flex;gap:12px;align-items:center">
+        <div class="chart-legend">
+          <div class="chart-legend-group">
             <span><i style="display:inline-block;width:8px;height:8px;border-radius:1.5px;background:var(--kion-blue);vertical-align:middle;margin-right:4px"></i>充电(度)</span>
             <span><i style="display:inline-block;width:8px;height:2px;background:var(--kion-slate);vertical-align:middle;margin-right:4px"></i>放电作业(h)</span>
           </div>
-          <div class="num" style="display:flex;gap:12px">
+          <div class="chart-legend-group num">
             <span style="color:var(--kion-blue);font-weight:600">谷电 ${valleyPct}%</span>
             <span style="color:var(--status-alert);font-weight:600">高峰 ${peakPct}%</span>
           </div>
         </div>
-        <div style="flex:1;min-height:0;cursor:pointer" data-act="open-module" data-val="energy">
-          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:100%;display:block">
-            ${bands}
-            <line x1="${padL}" y1="${padT + plotH * 0.5}" x2="${W - padR}" y2="${padT + plotH * 0.5}" stroke="var(--border)" stroke-dasharray="2 3" />
-            <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--border-strong)" />
-            ${hourly.map(item => {
-              const bx = cxOf(item.h) - barW / 2;
-              const chH = (item.c / maxC) * (plotH - 16);
-              return `
-                <rect x="${bx.toFixed(1)}" y="${(H - padB - chH).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, chH).toFixed(1)}" fill="var(--kion-blue)" opacity="0.86" rx="1.5"/>
-                ${item.h % 3 === 0 || item.h === 23 ? `<text x="${cxOf(item.h).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--ink-3)" font-size="9.5" class="mono">${String(item.h).padStart(2,'0')}</text>` : ''}
-              `;
-            }).join('')}
-            <polyline fill="none" stroke="var(--kion-slate)" stroke-width="1.8" points="${linePts}" />
-            ${hourly.map(item => {
-              const y = H - padB - (item.d / maxD) * (plotH - 16);
-              return `<circle cx="${cxOf(item.h).toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="var(--kion-slate)" />`;
-            }).join('')}
-          </svg>
+        <div class="chart-stage" data-act="open-module" data-val="energy">
+          <div class="chart-svg-box">
+            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+              ${bands}
+              <line x1="0" y1="${(padT + plotH * 0.5).toFixed(1)}" x2="${W}" y2="${(padT + plotH * 0.5).toFixed(1)}" stroke="var(--border)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke" />
+              <line x1="0" y1="${H - padB}" x2="${W}" y2="${H - padB}" stroke="var(--border-strong)" vector-effect="non-scaling-stroke" />
+              ${hourly.map(item => {
+                const bx = cxOf(item.h) - barW / 2;
+                const chH = (item.c / maxC) * (plotH - 4);
+                return `<rect x="${bx.toFixed(1)}" y="${(H - padB - chH).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, chH).toFixed(1)}" fill="var(--kion-blue)" opacity="0.86" rx="1.5"/>`;
+              }).join('')}
+              <polyline fill="none" stroke="var(--kion-slate)" stroke-width="1.8" vector-effect="non-scaling-stroke" points="${linePts}" />
+            </svg>
+            <div class="chart-bands">
+              <span class="chart-band-lbl" style="left:16.67%;color:var(--kion-blue)">谷 00–08</span>
+              <span class="chart-band-lbl" style="left:45.83%;color:var(--status-alert)">峰</span>
+              <span class="chart-band-lbl" style="left:68.75%;color:var(--status-alert)">高峰 14–19</span>
+              <span class="chart-band-lbl" style="left:89.58%;color:var(--kion-blue)">谷 19–23</span>
+            </div>
+          </div>
+          <div class="chart-xaxis mono">
+            ${ticks.map(hr => `<span class="chart-tick" style="left:${pctOf(hr)}%">${String(hr).padStart(2, '0')}</span>`).join('')}
+          </div>
         </div>`;
     }
 
@@ -1400,10 +1700,10 @@
           <div class="hdr-right">
             <div class="clock-wrap mono"><span class="live-dot"></span><span id="clock-text">--:--:--</span></div>
             <button class="btn" data-act="scroll-ledger">${ICO.search}<span>车辆检索</span></button>
-            <button class="btn ${S.autoScroll ? 'active' : ''}" data-act="toggle-scroll">${S.autoScroll ? ICO.pause : ICO.play}<span>${S.autoScroll ? '滚动：开' : '滚动：停'}</span></button>
+            <button class="btn hide-mobile ${S.autoScroll ? 'active' : ''}" data-act="toggle-scroll">${S.autoScroll ? ICO.pause : ICO.play}<span>${S.autoScroll ? '滚动：开' : '滚动：停'}</span></button>
             <button class="btn" data-act="toggle-theme">${ICO.theme}<span>${S.theme === 'dark' ? '浅色' : '深色'}</span></button>
             <button class="btn brand" data-act="open-briefing">${ICO.ai}<span>智能解读</span></button>
-            <button class="btn" data-act="fullscreen">${ICO.full}<span>全屏</span></button>
+            <button class="btn hide-mobile" data-act="fullscreen">${ICO.full}<span>全屏</span></button>
           </div>
         </header>
 
@@ -1704,6 +2004,32 @@
             </tbody>
           </table>
         </div>
+
+        <div class="ledger-cards num">
+          ${filtered.length ? filtered.map(v => `
+            <article class="v-card" data-act="open-vehicle" data-val="${v.code}">
+              <div class="v-card-top">
+                <div class="v-card-code">
+                  <span class="mono" style="font-weight:700;font-size:14px;color:var(--ink)">${v.code}</span>
+                  <span style="font-size:12px;color:var(--ink-3)">${v.model} · ${v.batType}</span>
+                </div>
+                <div class="v-card-badges">
+                  ${v.batType === '铅酸' && v.waterStatus === '缺水' ? '<span class="risk-badge warn">铅酸缺水</span>' : ''}
+                  <span class="risk-badge ${v.status==='作业中'?'ok':(v.status==='充电中'?'info':'')}">${v.status}</span>
+                </div>
+              </div>
+              <div>
+                <div class="v-card-cust">${v.custName}</div>
+                <div class="v-card-meta"><span>${v.branchName}</span><span>·</span><span>销售 ${v.sales}</span></div>
+              </div>
+              <div class="v-card-metrics">
+                <div class="v-m-item"><span class="v-m-l">末次 SOC</span><span class="v-m-v" style="color:${v.soc<=20?'var(--status-alert)':'var(--status-ok)'}">${v.soc}%</span></div>
+                <div class="v-m-item"><span class="v-m-l">电芯温度</span><span class="v-m-v" style="color:${v.temp>=50?'var(--status-alert)':'var(--ink)'}">${v.temp}℃</span></div>
+                <div class="v-m-item"><span class="v-m-l">作业/充电</span><span class="v-m-v">${v.workH}h/${v.chargeH}h</span></div>
+                <div class="v-m-item"><span class="v-m-l">循环/工时</span><span class="v-m-v">${v.cycles}次·${v.totalH.toLocaleString()}h</span></div>
+              </div>
+            </article>`).join('') : `<div class="v-card" style="text-align:center;color:var(--ink-3);padding:28px">未匹配到符合条件的车辆或客户</div>`}
+        </div>
       `;
     }
 
@@ -1712,6 +2038,7 @@
     // =========================================================================
     function renderDrawer() {
       const root = document.getElementById('drawer-root');
+      document.body.classList.toggle('drawer-open', S.drawerStack.length > 0);
       if (!S.drawerStack.length) { root.innerHTML = ''; return; }
       const top = S.drawerStack[S.drawerStack.length - 1];
       const prev = S.drawerStack.length > 1 ? S.drawerStack[S.drawerStack.length - 2] : null;
@@ -1743,7 +2070,7 @@
             <div style="height:145px;display:flex;flex-direction:column">${render24hChart(vHourly, v.valleyPct, vPeakPct, 122)}</div>
           </div>
 
-          <table class="d-table">
+          <div class="table-scroll"><table class="d-table">
             <thead><tr><th>电池统计项</th><th>数值</th><th>电池统计项</th><th>数值</th></tr></thead>
             <tbody class="num">
               <tr><td style="color:var(--ink-3)">当日充电次数</td><td><strong>${v.chargeCnt} 次</strong></td><td style="color:var(--ink-3)">当日充电时长</td><td><strong>${v.chargeH} h</strong></td></tr>
@@ -1751,7 +2078,7 @@
               <tr><td style="color:var(--ink-3)">电池类型</td><td><strong>${v.batType}</strong></td><td style="color:var(--ink-3)">铅酸缺水状态</td><td>${v.batType === '铅酸' ? (v.waterStatus === '缺水' ? '<span class="risk-badge warn">缺水</span>' : '<span style="color:var(--status-ok);font-weight:600">正常</span>') : '<span style="color:var(--ink-3)">—</span>'}</td></tr>
               <tr><td style="color:var(--ink-3)">所属客户</td><td><button class="mini-btn" data-act="open-cust" data-val="${v.custId}">${v.custName} ›</button></td><td style="color:var(--ink-3)">责任销售</td><td><strong>${v.sales}</strong></td></tr>
             </tbody>
-          </table>`;
+          </table></div>`;
         foot = `<span style="font-size:12px;color:var(--ink-3)">点击空白处或按 Esc 关闭</span><button class="btn brand" data-act="create-check" data-val="${v.code}">发起现场维保核检</button>`;
       }
 
@@ -1796,7 +2123,7 @@
             <div class="kv-card"><div class="kv-l">平均末次 SOC</div><div class="kv-v">${c.avgSoc}%</div></div>
           </div>
           <div class="brief-box lead" style="font-size:13px"><strong>处置建议：</strong>${c.tip}</div>
-          <table class="d-table">
+          <div class="table-scroll"><table class="d-table">
             <thead><tr><th>车体号</th><th>车型</th><th>SOC</th><th>温度</th><th>当日作业/充电</th><th>循环</th><th>累计工时</th><th>状态</th></tr></thead>
             <tbody class="num">
               ${c.units.map(u => `
@@ -1808,7 +2135,7 @@
                   <td><span class="risk-badge ${u.status==='作业中'?'ok':(u.status==='充电中'?'info':'')}">${u.status}</span></td>
                 </tr>`).join('')}
             </tbody>
-          </table>`;
+          </table></div>`;
         foot = `<span style="font-size:12px;color:var(--ink-3)">点击车体号查看单车 24h 详情</span><button class="btn brand" data-act="push-sales" data-val="${c.sales}|${c.name}">推送给销售 ${c.sales}</button>`;
       }
 
@@ -1822,12 +2149,12 @@
             <input id="drawer-search" class="d-search" placeholder="搜索客户、销售或行业..." value="${S.drawerSearch}" />
             <span style="font-size:12px;color:var(--ink-3)" class="num">共 ${list.length} 家客户</span>
           </div>
-          <table class="d-table">
+          <div class="table-scroll"><table class="d-table">
             <thead><tr><th>客户名称</th><th>行业</th><th>销售</th><th>车辆</th><th>核心指标</th><th>均 SOC</th></tr></thead>
             <tbody class="num">
               ${list.map(c => `<tr class="clickable" data-act="open-cust" data-val="${c.id}"><td><strong>${c.name}</strong></td><td>${c.industry}</td><td>${c.sales}</td><td>${c.vehicles} 台</td><td style="font-weight:700;color:var(--kion-accent)">${c.metric}</td><td>${c.avgSoc}%</td></tr>`).join('')}
             </tbody>
-          </table>`;
+          </table></div>`;
       }
 
       else if (top.key && top.key.startsWith('soc')) {
@@ -1840,12 +2167,12 @@
             <button class="btn ${!tier?'active':''}" data-act="switch-module" data-val="soc">全部</button>
             ${b.socTiers.map(t => `<button class="btn ${tier===t.key?'active':''}" data-act="switch-module" data-val="soc:${t.key}">${t.label} (${t.count})</button>`).join('')}
           </div>
-          <table class="d-table">
+          <div class="table-scroll"><table class="d-table">
             <thead><tr><th>车体号</th><th>车型</th><th>所属客户</th><th>SOC</th><th>温度</th><th>循环次数</th><th>累计工时</th><th>状态</th></tr></thead>
             <tbody class="num">
               ${units.length ? units.map(u => `<tr class="clickable" data-act="open-vehicle" data-val="${u.code}"><td class="mono" style="font-weight:600">${u.code}</td><td>${u.model}</td><td>${u.custName}</td><td style="font-weight:700;color:${u.soc<=20?'var(--status-alert)':'var(--status-ok)'}">${u.soc}%</td><td>${u.temp}℃</td><td>${u.cycles}次</td><td>${u.totalH}h</td><td><span class="risk-badge ${u.status==='作业中'?'ok':(u.status==='充电中'?'info':'')}">${u.status}</span></td></tr>`).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--ink-3);padding:24px">当前样本无该区间重点车（全量统计 ${b.socTiers.find(x=>x.key===tier)?.count || 0} 台）</td></tr>`}
             </tbody>
-          </table>`;
+          </table></div>`;
       }
 
       else if (top.key === 'batfeed' || (top.key && top.key.startsWith('health'))) {
@@ -1853,12 +2180,12 @@
         const hMap = { temp: '高温 >50℃ 预警车辆清单', water: '铅酸缺水提醒车辆清单', cycle: '高循环 ≥500次 车辆清单', hours: '高工时 ≥5000h 车辆清单' };
         title = hMap[sub] || '今日车辆电池风险动态清单';
         body = `
-          <table class="d-table">
+          <div class="table-scroll"><table class="d-table">
             <thead><tr><th>风险类型</th><th>车辆与风险描述</th><th>处置建议</th><th>时间</th><th>状态</th></tr></thead>
             <tbody>
               ${scopedFeed().map(f => `<tr class="clickable" data-act="open-vehicle" data-val="${f.unitCode}"><td><span class="risk-badge ${f.sev}">${f.tag}</span></td><td><strong>${f.title}</strong></td><td style="color:var(--ink-2)">${f.detail}</td><td class="num">${f.time}</td><td>${!f.done ? `<button class="mini-btn" data-act="mark-feed" data-val="${f.id}">标记跟进</button>` : '<span style="color:var(--status-ok);font-weight:600">已跟进</span>'}</td></tr>`).join('')}
             </tbody>
-          </table>`;
+          </table></div>`;
       }
 
       else if (top.key === 'energy') {
@@ -1870,7 +2197,7 @@
             <div class="kv-card"><div class="kv-l">高峰充电占比（10–12, 14–19）</div><div class="kv-v" style="color:var(--status-alert)">${b.peakPct}%</div></div>
             <div class="kv-card"><div class="kv-l">平段充电占比</div><div class="kv-v">${b.flatPct}%</div></div>
           </div>
-          <table class="d-table">
+          <div class="table-scroll"><table class="d-table">
             <thead><tr><th>小时时段</th><th>电价分时</th><th>充电电量估算 (度)</th><th>有效放电作业 (h)</th></tr></thead>
             <tbody class="num">
               ${b.hourly24.map(r => {
@@ -1878,19 +2205,19 @@
                 return `<tr><td class="mono">${String(r.h).padStart(2,'0')}:00 – ${String(r.h+1).padStart(2,'0')}:00</td><td><span class="risk-badge ${zn==='高峰时段'?'high':(zn==='谷电时段'?'info':'warn')}">${zn}</span></td><td style="font-weight:700">${r.c.toLocaleString()}</td><td>${r.d.toLocaleString()}</td></tr>`;
               }).join('')}
             </tbody>
-          </table>`;
+          </table></div>`;
       }
 
       else if (top.key === 'ranking') {
         title = `${b.rankingTitle}明细`;
         const total = b.rankings.reduce((s, r) => s + r.count, 0);
         body = `
-          <table class="d-table">
+          <div class="table-scroll"><table class="d-table">
             <thead><tr><th>排名</th><th>${S.branch === 'all' ? '分公司' : '车型系列'}</th><th>在管车辆</th><th>占比</th><th>操作</th></tr></thead>
             <tbody class="num">
               ${b.rankings.map((m, i) => `<tr><td class="mono" style="color:var(--ink-3)">${String(i+1).padStart(2,'0')}</td><td><strong>${m.name}</strong></td><td>${m.count.toLocaleString()} 台</td><td>${((m.count / total) * 100).toFixed(1)}%</td><td>${m.code && BRANCHES[m.code] ? `<button class="mini-btn" data-act="branch-from-drawer" data-val="${m.code}">进入分公司</button>` : '—'}</td></tr>`).join('')}
             </tbody>
-          </table>`;
+          </table></div>`;
       }
 
       root.innerHTML = `
